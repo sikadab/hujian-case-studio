@@ -102,3 +102,32 @@ Word 导出也没有引入库：直接拼 OOXML，再用内置的 stored ZIP 打
 “护见”是一个**基于规则的结构化写作与教学辅助工具**，不是临床决策系统，也不替代护士的专业判断。报告中的护理诊断、措施、引用和风险提示需要结合患者实际情况、医嘱、所在机构规范及最新指南核验。
 
 示例患者与虚拟病例数据均为虚构，仅用于演示。上传范例生成的内容仍需人工核对；系统会保留“建议评价”和“待补充”的边界，不会把推断当作已经发生的结局。
+
+## 装成 App（PWA）
+
+用 Chrome / Edge / Safari 打开页面，地址栏会出现安装入口，也可以走「设置 → ④ 装成 App → 安装到桌面」。
+
+- 装好后有独立窗口和桌面图标，断网也能打开已经加载过的页面
+- `manifest.webmanifest` 配图标与窗口样式，`sw.js` 做离线缓存（network-first，更新后拿到的是新版本）
+- 个案数据仍只存在这台设备的浏览器里，不上传
+
+## 版本管理
+
+本目录已经是 git 仓库（分支 `main`）。提交前先跑一遍自检：
+
+```bat
+node scripts/verify-format.cjs          :: 版式 12 项
+node scripts/verify-punctuation.cjs     :: 正文标点
+node scripts/verify-docx-text.cjs       :: Word 文本
+node scripts/verify-robustness.cjs      :: 空输入 / 乱码 / 坏存储 / 窄屏 15 项
+node scripts/verify-pwa.cjs             :: manifest / Service Worker / 离线 18 项
+```
+
+推到 GitHub（建议先私有，等材料脱敏再考虑公开）：
+
+```bat
+git remote add origin https://<你的账号>/<仓库名>.git
+git push -u origin main
+```
+
+`tmp/`、`scripts/` 以外的截图、`*.bak-*` 备份、`tmp-verify.docx` 已在 `.gitignore` 里排除，不会进仓库。
