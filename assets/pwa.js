@@ -57,6 +57,10 @@ export function canInstall() {
 /** 装不上时给用户看的替代路径 */
 export function installHint() {
   if (isStandalone() || installedThisSession) return '已作为独立应用运行。';
+  // 浏览器只在「安全上下文」里给安装入口：localhost 算，http 的局域网地址不算
+  if (!window.isSecureContext) {
+    return '当前是 http 地址，浏览器不允许安装。双击「启动-HTTPS.cmd」用 https 打开就能装。';
+  }
   if (canInstall()) return '点下面的按钮，把这个页面装到桌面或开始菜单。';
   if (/iPhone|iPad|iPod/i.test(navigator.userAgent)) {
     return '在 Safari 里点「分享」→「添加到主屏幕」，就会像 App 一样全屏打开。';

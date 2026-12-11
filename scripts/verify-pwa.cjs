@@ -37,14 +37,13 @@ function check(name, cond, detail) {
   else fails.push(`${name}${detail ? ' — ' + detail : ''}`);
 }
 
-const BASE = 'http://127.0.0.1:4198';
-
 (async () => {
   const server = serve();
-  await new Promise((r) => server.listen(4198, '127.0.0.1', r));
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const ORIGIN = `http://127.0.0.1:${server.address().port}`;
 
   /* ---------- A. manifest 与图标（纯 HTTP 层） ---------- */
-  const manRes = await fetch(`${BASE}/manifest.webmanifest`);
+  const manRes = await fetch(`${ORIGIN}/manifest.webmanifest`);
   const manType = manRes.headers.get('content-type') || '';
   const man = await manRes.json().catch(() => null);
   check('manifest 返回 200', manRes.status === 200, String(manRes.status));
@@ -59,7 +58,7 @@ const BASE = 'http://127.0.0.1:4198';
   check('manifest 含 maskable 图标', icons.some((i) => String(i.purpose || '').includes('maskable')), sizes.join(' | '));
 
   for (const icon of icons) {
-    const url = new URL(icon.src, `${BASE}/manifest.webmanifest`).toString();
+    const url = new URL(icon.src, `${ORIGIN}/manifest.webmanifest`).toString();
     const r = await fetch(url);
     const type = r.headers.get('content-type') || '';
     const ok = r.status === 200 && /^image\//.test(type);
@@ -85,7 +84,7 @@ const BASE = 'http://127.0.0.1:4198';
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
 
-  await page.goto(`${BASE}/`, { waitUntil: 'load' });
+  await page.goto(`${ORIGIN}/`, { waitUntil: 'load' });
   await page.evaluate(() => localStorage.clear());
   await page.reload({ waitUntil: 'load' });
   await page.waitForTimeout(1200);

@@ -23,13 +23,14 @@ function serve() {
 
 (async () => {
   const server = serve();
-  await new Promise((r) => server.listen(4199, '127.0.0.1', r));
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const ORIGIN = `http://127.0.0.1:${server.address().port}`;
   const browser = await launchBrowser();
   const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } });
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
 
-  await page.goto('http://127.0.0.1:4199/', { waitUntil: 'load' });
+  await page.goto(`${ORIGIN}/`, { waitUntil: 'load' });
   await page.waitForTimeout(500);
 
   const clk = (re) => page.evaluate((s) => {

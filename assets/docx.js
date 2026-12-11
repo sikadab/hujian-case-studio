@@ -273,10 +273,95 @@ const numbered = (items, fmt = null) =>
     }))
     .join('');
 
+const TEXT_WIDTH = 9070; // A4 11906 − 左右页边距 1418×2，单位 twips
+const CELL_PAD = 160; // 单元格左右内边距 80+80
+const CJK_TWIPS = 210; // 五号汉字一个字宽约 210 twips
+const LATIN_TWIPS = 105; // 五号拉丁字符约 105 twips
+
+const isCJK = (ch) => /[\u2e80-\u9fff\u3000-\u303f\uff00-\uffef]/.test(ch);
+
+/* 汉字之间随时可断行，真正会把单元格撑破的是长英文词、长数字串和剂量区间 */
+function longestTokenWidth(text) {
+  let best = 0;
+  let run = 0;
+  for (const ch of String(text ?? '')) {
+    if (isCJK(ch)) {
+      best = Math.max(best, CJK_TWIPS);
+      run = 0;
+    } else if (/\s/.test(ch)) {
+      run = 0;
+    } else {
+      run += 1;
+      best = Math.max(best, run * LATIN_TWIPS);
+    }
+  }
+  return best + CELL_PAD;
+}
+
+function displayUnits(text) {
+  let n = 0;
+  for (const ch of String(text ?? '')) n += isCJK(ch) ? 2 : 1;
+  return n;
+}
+
+/* 列宽按内容分配：用每列最长内容的平方根做权重，比按字数直接成比例温和，
+ * 短列不会被挤没；再保证长英文词放得下。表格用 fixed 布局，最终宽度
+ * 完全由这里决定，Word 不会再自己撑开、压到正文边界外。
+ */
+function fitWidths(rows) {
+  const cols = Math.max(...rows.map((row) => row.length), 1);
+  const bulk = Array.from({ length: cols }, (_, c) => {
+    let widest = 1;
+    for (const row of rows) widest = Math.max(widest, displayUnits(row[c]));
+    return Math.sqrt(widest);
+  });
+  const need = Array.from({ length: cols }, (_, c) => {
+    let w = CELL_PAD + CJK_TWIPS;
+    for (const row of rows) w = Math.max(w, longestTokenWidth(row[c]));
+    return Math.min(w, TEXT_WIDTH - (cols - 1) * 500);
+  });
+  const bulkSum = bulk.reduce((a, b) => a + b, 0) || 1;
+  const ratios = bulk.map((b) => Math.min(0.72, Math.max(0.08, b / bulkSum)));
+  const ratioSum = ratios.reduce((a, b) => a + b, 0);
+  const widths = ratios.map((r) => Math.round((r / ratioSum) * TEXT_WIDTH));
+
+  for (let pass = 0; pass < 4; pass += 1) {
+    let moved = false;
+    for (let c = 0; c < cols; c += 1) {
+      const deficit = need[c] - widths[c];
+      if (deficit <= 0) continue;
+      let donor = -1;
+      let slack = 0;
+      for (let i = 0; i < cols; i += 1) {
+        if (i === c) continue;
+        if (widths[i] - need[i] > slack) {
+          slack = widths[i] - need[i];
+          donor = i;
+        }
+      }
+      if (donor < 0 || slack <= 0) continue;
+      const give = Math.min(deficit, Math.floor(slack * 0.6));
+      if (give <= 0) continue;
+      widths[c] += give;
+      widths[donor] -= give;
+      moved = true;
+    }
+    if (!moved) break;
+  }
+
+  const diff = TEXT_WIDTH - widths.reduce((a, b) => a + b, 0);
+  let widest = 0;
+  for (let i = 1; i < cols; i += 1) if (widths[i] > widths[widest]) widest = i;
+  widths[widest] += diff;
+  return widths;
+}
+
 /* 三线表：论文常用，只有顶线、表头下线和底线 */
-function table(rows, widths = [2400, 6300], fmt = null) {
+function table(rows, fmt = null) {
   const F = fmt || resolveFormat();
   if (!rows.length) return '';
+  const widths = fitWidths(rows);
+  const total = widths.reduce((a, b) => a + b, 0);
   const grid = widths.map((w) => `<w:gridCol w:w="${w}"/>`).join('');
 
   const rowsXml = rows.map((cells, rowIndex) => {
@@ -305,7 +390,7 @@ function table(rows, widths = [2400, 6300], fmt = null) {
     return `<w:tr>${isHead ? '<w:trPr><w:tblHeader/></w:trPr>' : ''}${cellsXml}</w:tr>`;
   }).join('');
 
-  return `<w:tbl><w:tblPr><w:tblW w:w="0" w:type="auto"/><w:jc w:val="center"/><w:tblBorders><w:top w:val="none" w:sz="0" w:space="0" w:color="auto"/><w:left w:val="none" w:sz="0" w:space="0" w:color="auto"/><w:bottom w:val="none" w:sz="0" w:space="0" w:color="auto"/><w:right w:val="none" w:sz="0" w:space="0" w:color="auto"/><w:insideH w:val="none" w:sz="0" w:space="0" w:color="auto"/><w:insideV w:val="none" w:sz="0" w:space="0" w:color="auto"/></w:tblBorders><w:tblCellMar><w:top w:w="40" w:type="dxa"/><w:left w:w="80" w:type="dxa"/><w:bottom w:w="40" w:type="dxa"/><w:right w:w="80" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${grid}</w:tblGrid>${rowsXml}</w:tbl>${para('', { after: 120 })}`;
+  return `<w:tbl><w:tblPr><w:tblW w:w="${total}" w:type="dxa"/><w:tblLayout w:type="fixed"/><w:jc w:val="center"/><w:tblBorders><w:top w:val="none" w:sz="0" w:space="0" w:color="auto"/><w:left w:val="none" w:sz="0" w:space="0" w:color="auto"/><w:bottom w:val="none" w:sz="0" w:space="0" w:color="auto"/><w:right w:val="none" w:sz="0" w:space="0" w:color="auto"/><w:insideH w:val="none" w:sz="0" w:space="0" w:color="auto"/><w:insideV w:val="none" w:sz="0" w:space="0" w:color="auto"/></w:tblBorders><w:tblCellMar><w:top w:w="40" w:type="dxa"/><w:left w:w="80" w:type="dxa"/><w:bottom w:w="40" w:type="dxa"/><w:right w:w="80" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${grid}</w:tblGrid>${rowsXml}</w:tbl>${para('', { after: 120 })}`;
 }
 
 /* 表注：字号比表内文字再小一档，紧贴表下，是论文三线表的必备要素 */
@@ -383,7 +468,7 @@ function buildDocumentXml(model, fmt, overrides) {
   parts.push(h1(`一、${outline.profile || '一般资料'}`, F));
   if (model.profileRows?.length) {
     // 网页与 Word 必须同一份数据：BMI 行在网页里有，这里也不能丢
-    parts.push(table([['项目', '内容'], ...model.profileRows], [2600, 6100], F));
+    parts.push(table([['项目', '内容'], ...model.profileRows], F));
   }
 
   // —— 二、病例介绍 ——
@@ -411,7 +496,6 @@ function buildDocumentXml(model, fmt, overrides) {
         `${card.value}${card.unit ? ` ${card.unit}` : ''}`,
         card.level
       ])],
-      [3000, 2600, 3100],
       F
     ));
     parts.push(tableNote(riskNoteText(model.riskCards), F));
@@ -440,7 +524,6 @@ function buildDocumentXml(model, fmt, overrides) {
         item.label,
         item.related
       ])],
-      [1400, 3400, 3900],
       F
     ));
     parts.push(tableNote('注：优先级按生理稳定、安全、舒适与功能的优先顺序排列，随病情变化动态调整。', F));
@@ -488,7 +571,6 @@ function buildDocumentXml(model, fmt, overrides) {
     parts.push(tableCaption('表 3　护理效果评价标准', F));
     parts.push(table(
       [['护理诊断', '评价标准'], ...model.evaluation.criteria.map((item) => [item.label, item.criterion])],
-      [2400, 6300],
       F
     ));
     parts.push(tableNote('注：评价标准与第五章各护理诊断一一对应，达标情况需结合护理记录逐项核实。', F));
@@ -614,8 +696,7 @@ function buildBlocksDocumentXml(blocks, fmt, meta = {}) {
           : [];
         if (head.length) {
           const cols = head.length;
-          const total = 8700;
-          parts.push(table([head, ...rows], Array.from({ length: cols }, () => Math.floor(total / cols)), F));
+          parts.push(table([head, ...rows], F));
         }
         // 表注紧接表下，字号比表内文字再小一档，是论文三线表的必备要素
         if (block.note) {

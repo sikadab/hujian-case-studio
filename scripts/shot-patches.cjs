@@ -34,12 +34,13 @@ const MID = {
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
   const server = serve();
-  await new Promise((r) => server.listen(4197, '127.0.0.1', r));
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const ORIGIN = `http://127.0.0.1:${server.address().port}`;
   const browser = await launchBrowser();
 
   for (const [label, vp] of [['desktop', { width: 1280, height: 900 }], ['mobile', { width: 375, height: 812 }]]) {
     const page = await browser.newPage({ viewport: vp });
-    await page.goto('http://127.0.0.1:4197/', { waitUntil: 'load' });
+    await page.goto(`${ORIGIN}/`, { waitUntil: 'load' });
     await page.waitForTimeout(600);
 
     await page.evaluate(async ({ good, mid }) => {

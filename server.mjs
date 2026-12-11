@@ -1,4 +1,5 @@
 import http from 'node:http';
+import https from 'node:https';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -59,7 +60,7 @@ async function listenWithFallback(server, startPort) {
   throw new Error(`${startPort} 起连续 20 个端口都被占用`);
 }
 
-const server = http.createServer(async (req, res) => {
+const handler = async (req, res) => {
   try {
     const url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
     let pathname = decodeURIComponent(url.pathname);
@@ -94,17 +95,47 @@ const server = http.createServer(async (req, res) => {
       res.end('Internal server error');
     }
   }
-});
+};
 
-const startPort = Number(process.env.PORT || 4173);
+/* http / https 两种模式共用同一个 handler。
+ * https 是为了让局域网地址也算「安全上下文」—— Service Worker 和「装成 App」
+ * 都只在安全上下文里可用，http://192.168.x.x 不算，https:// 算。 */
+const USE_HTTPS = process.env.HJ_HTTPS === '1' || process.argv.includes('--https');
+const CERT_DIR = join(ROOT, '.certs');
+const certFile = join(CERT_DIR, 'hujian-cert.pem');
+const keyFile = join(CERT_DIR, 'hujian-key.pem');
+
+let server;
+if (USE_HTTPS) {
+  let key;
+  let cert;
+  try {
+    [key, cert] = await Promise.all([readFile(keyFile, 'utf8'), readFile(certFile, 'utf8')]);
+  } catch {
+    console.error('');
+    console.error('  没找到 .certs 下的证书。先在命令行跑一次：');
+    console.error('');
+    console.error('    pwsh -File scripts\\make-cert.ps1');
+    console.error('');
+    console.error('  生成后再启动 https。');
+    console.error('');
+    process.exit(1);
+  }
+  server = https.createServer({ key, cert }, handler);
+} else {
+  server = http.createServer(handler);
+}
+const SCHEME = USE_HTTPS ? 'https' : 'http';
+
+const startPort = Number(process.env.PORT || (USE_HTTPS ? 4174 : 4173));
 const port = await listenWithFallback(server, startPort);
 
 console.log('');
 console.log('  护见 · 护理个案工坊已启动');
 console.log('');
-console.log(`  本机访问   http://127.0.0.1:${port}`);
+console.log(`  本机访问   ${SCHEME}://127.0.0.1:${port}`);
 lanAddresses().forEach((ip) => {
-  console.log(`  局域网访问 http://${ip}:${port}   （同一 WiFi 下的手机 / 平板可打开）`);
+  console.log(`  局域网访问 ${SCHEME}://${ip}:${port}   （同一 WiFi 下的手机 / 平板可打开）`);
 });
 if (port !== startPort) {
   console.log('');

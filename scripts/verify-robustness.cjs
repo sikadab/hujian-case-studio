@@ -32,14 +32,15 @@ const EXAMPLE = '患者王秀兰（化名），女，78岁，因不慎跌倒致�
 
 (async () => {
   const server = serve();
-  await new Promise((r) => server.listen(4197, '127.0.0.1', r));
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const ORIGIN = `http://127.0.0.1:${server.address().port}`;
   const browser = await launchBrowser();
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
 
-  await page.goto('http://127.0.0.1:4197/', { waitUntil: 'load' });
+  await page.goto(`${ORIGIN}/`, { waitUntil: 'load' });
   await page.evaluate(() => localStorage.clear());
   await page.reload();
   await page.waitForTimeout(400);
@@ -151,7 +152,7 @@ const EXAMPLE = '患者王秀兰（化名），女，78岁，因不慎跌倒致�
 
   /* ---------- H. 375px 不横向溢出 ---------- */
   const narrow = await browser.newPage({ viewport: { width: 375, height: 812 } });
-  await narrow.goto('http://127.0.0.1:4197/', { waitUntil: 'load' });
+  await narrow.goto(`${ORIGIN}/`, { waitUntil: 'load' });
   await narrow.evaluate(() => localStorage.clear());
   await narrow.reload({ waitUntil: 'load' });
   await narrow.waitForTimeout(500);

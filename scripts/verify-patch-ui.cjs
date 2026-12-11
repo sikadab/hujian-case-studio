@@ -48,9 +48,10 @@ const RISKY = `{
 
 (async () => {
   const server = serve();
-  await new Promise((r) => server.listen(4198, '127.0.0.1', r));
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const ORIGIN = `http://127.0.0.1:${server.address().port}`;
   const browser = await launchBrowser();
-  const page = await openPage(browser, 'http://127.0.0.1:4198/');
+  const page = await openPage(browser, `${ORIGIN}/`);
   await page.waitForTimeout(700);
 
   const out = {};

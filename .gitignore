@@ -17,6 +17,9 @@ assets.bak-*/
 *.bak-*
 tmp-verify.docx
 
+# 本地自签名证书（含私钥，绝不提交）
+.certs/
+
 # 编辑器
 .vscode/
 .idea/

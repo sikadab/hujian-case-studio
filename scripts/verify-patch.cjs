@@ -28,9 +28,10 @@ function serve() {
 
 (async () => {
   const server = serve();
-  await new Promise((r) => server.listen(4199, '127.0.0.1', r));
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const ORIGIN = `http://127.0.0.1:${server.address().port}`;
   const browser = await launchBrowser();
-  const page = await openPage(browser, 'http://127.0.0.1:4199/');
+  const page = await openPage(browser, `${ORIGIN}/`);
   const out = {};
 
   await page.waitForTimeout(600);

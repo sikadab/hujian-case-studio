@@ -111,6 +111,24 @@ Word 导出也没有引入库：直接拼 OOXML，再用内置的 stored ZIP 打
 - `manifest.webmanifest` 配图标与窗口样式，`sw.js` 做离线缓存（network-first，更新后拿到的是新版本）
 - 个案数据仍只存在这台设备的浏览器里，不上传
 
+### 手机上装不了？换成 https 打开
+
+浏览器只在「安全上下文」里给安装入口：`http://localhost` 算，`http://192.168.x.x` 不算。
+所以手机连着同一个 WiFi 用 http 打开时，装不了 App 不是 bug，是浏览器的硬限制。走 https 就行：
+
+1. 双击 `启动-HTTPS.cmd`（第一次会调 `scripts/make-cert.ps1` 生成一张本机自签名证书，
+   覆盖 `localhost` 和当前所有局域网 IP，并写进「当前用户的受信任根证书」——会弹一次确认）
+2. 电脑打开 `https://127.0.0.1:4174`，手机打开 `https://<局域网IP>:4174`
+3. 这时 Service Worker 正常注册，安装入口就出来了
+
+几点说明：
+
+- 证书私钥在 `.certs/`，已加进 `.gitignore`，**不要提交**
+- 换了网络、IP 变了，重跑 `pwsh -File scripts\make-cert.ps1` 就会自动重建（不加 `-Force` 也认新 IP）
+- 只在当前用户范围里信任，不写系统级根证书；不想要了在「certmgr.msc → 受信任的根证书颁发机构」里删掉 `hujian-local`
+- 手机是另一台设备，要在那台设备上单独信任这张证书才能免警告；不信任时点「继续前往」也能用页面，只是装不了 App
+- 不想折腾就用 `启动.cmd`（http），功能一样，只是装不了 App
+
 ## 版本管理
 
 本目录已经是 git 仓库（分支 `main`）。提交前先跑一遍自检：
@@ -121,6 +139,7 @@ node scripts/verify-punctuation.cjs     :: 正文标点
 node scripts/verify-docx-text.cjs       :: Word 文本
 node scripts/verify-robustness.cjs      :: 空输入 / 乱码 / 坏存储 / 窄屏 15 项
 node scripts/verify-pwa.cjs             :: manifest / Service Worker / 离线 18 项
+node scripts/verify-docx-tables.cjs      :: Word 表格列宽 23 项
 ```
 
 推到 GitHub（建议先私有，等材料脱敏再考虑公开）：

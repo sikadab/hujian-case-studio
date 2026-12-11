@@ -14,7 +14,8 @@ const click = (page, re) =>
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
-  await page.goto('http://127.0.0.1:4173/', { waitUntil: 'load' });
+  const ORIGIN = process.env.HJ_URL || 'http://127.0.0.1:4173/';
+  await page.goto(ORIGIN, { waitUntil: 'load' });
   await page.waitForTimeout(600);
 
   console.log('填入示例:', await click(page, /填入示例/));
