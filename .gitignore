@@ -20,6 +20,10 @@ tmp-verify.docx
 # 本地自签名证书（含私钥，绝不提交）
 .certs/
 
+# 公网部署产物（可随时重新生成，不进仓库）
+dist/
+护见-公网部署包.zip
+
 # 编辑器
 .vscode/
 .idea/

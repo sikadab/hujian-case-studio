@@ -1,0 +1,44 @@
+name: 部署到 GitHub Pages
+
+# 推到 main 就自动发布；也可以在 Actions 页面手动点一次。
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: 取出仓库
+        uses: actions/checkout@v4
+
+      - name: 只挑运行时文件，脚本和文档不上线
+        run: |
+          mkdir -p dist
+          cp index.html manifest.webmanifest sw.js .nojekyll dist/
+          cp -r assets dist/
+
+      - name: 配置 Pages
+        uses: actions/configure-pages@v5
+
+      - name: 上传产物
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+      - name: 发布
+        id: deployment
+        uses: actions/deploy-pages@v4

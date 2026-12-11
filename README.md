@@ -33,6 +33,17 @@ node server.mjs
 <https://app.netlify.com/drop>（或 Vercel、Cloudflare Pages）即可得到一个公网地址。
 详细步骤见 [部署说明.txt](部署说明.txt)，项目已附带 `netlify.toml` 和 `vercel.json`。
 
+三条路（带链接、命令和上线后的验证清单）见 [DEPLOY.md](DEPLOY.md)：
+
+- **公网托管**：Cloudflare Pages（`<项目名>.pages.dev`，可直接拖文件夹，不必公开源码）/
+  GitHub Pages（推一下就发，网址是 `<用户名>.github.io/<仓库名>/`，工作流已放好）/
+  Netlify / Vercel / 腾讯云 / 阿里云 OSS
+- **打包 APK**：PWABuilder 在线生成签名 APK（最省事）/ Bubblewrap CLI / Capacitor
+- 工作区里还有打好的 `护见-公网部署包.zip`，解压后可直接拖进 Cloudflare Pages
+
+> 站内全部是相对路径，放在子路径（如 GitHub Pages 的 `/仓库名/`）也能正常跑；
+> 部署包里只含 `index.html`、`manifest.webmanifest`、`sw.js`、`.nojekyll`、`assets/`。
+
 ## 主要功能
 
 - **三步式工作台**：整段病例录入、护理评估、诊断与生成。
