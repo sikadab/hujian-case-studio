@@ -24,6 +24,10 @@ tmp-verify.docx
 dist/
 护见-公网部署包.zip
 
+# 一键使用生成的启动页与二维码（每次运行都会重写）
+.启动页.html
+.启动页-qr.png
+
 # 编辑器
 .vscode/
 .idea/
