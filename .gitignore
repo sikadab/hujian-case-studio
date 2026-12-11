@@ -1,0 +1,22 @@
+# 运行与调试产物（都不进仓库）
+.tmp/
+.shots/
+.chrome-profile/
+shots/
+tmp/
+_archive/
+
+# 依赖与平台目录
+node_modules/
+.DS_Store
+.netlify/
+.vercel/
+
+# 本地备份与临时导出（保留在磁盘上，但不提交）
+assets.bak-*/
+*.bak-*
+tmp-verify.docx
+
+# 编辑器
+.vscode/
+.idea/

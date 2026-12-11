@@ -1,0 +1,12 @@
+# 静态托管配置（Netlify / Vercel / Cloudflare Pages 都能用）
+# 这个站点是纯静态的，没有任何构建步骤，直接把这个目录当根目录发布即可。
+
+[build]
+  publish = "."
+  command = ""
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"

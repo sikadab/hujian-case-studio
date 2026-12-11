@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="护见">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="0.6" y2="1">
+      <stop offset="0" stop-color="#26313f"/>
+      <stop offset="1" stop-color="#1a222c"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#g)"/>
+  <text x="256" y="322" text-anchor="middle"
+        font-family="'Noto Sans SC','Source Han Sans SC','Microsoft YaHei',system-ui,sans-serif"
+        font-size="236" font-weight="600" fill="#ffffff" letter-spacing="-4">护</text>
+  <rect x="192" y="356" width="128" height="14" rx="7" fill="#7ea0a8"/>
+</svg>

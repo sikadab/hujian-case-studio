@@ -1,0 +1,64 @@
+护见 · 护理个案工坊 部署说明
+================================
+
+这个目录就是一个**纯静态站点**：没有构建步骤、没有 npm 依赖、没有任何后端。
+把整个目录原样上传到任意静态托管，就能用公网地址打开。
+
+────────────────────────────────────
+一、部署到公网（三种任选，都是免费的）
+────────────────────────────────────
+
+【方式 A｜Netlify Drop —— 最快，30 秒，不用装东西】
+  1. 用浏览器打开 https://app.netlify.com/drop
+  2. 把整个 hujian-case-studio 文件夹拖进页面
+  3. 等它传完，会给你一个地址，形如
+       https://随机名字.netlify.app
+  4. 点「Site settings → Change site name」可以改成好记的名字，
+     比如 https://hujian-case.netlify.app
+  要求：账号（邮箱或 GitHub 登录）。不需要在电脑上装任何工具。
+
+【方式 B｜Vercel】
+  1. 打开 https://vercel.com/new
+  2. 拖入这个文件夹（或先传到 GitHub 再 Import）
+  3. Framework Preset 选 Other，Build Command 留空，Output Directory 填 .
+  4. Deploy，得到 https://xxx.vercel.app
+  本站已经带了 vercel.json（cleanUrls + 安全头），不用改。
+
+【方式 C｜Cloudflare Pages】
+  1. 打开 https://dash.cloudflare.com → Workers & Pages → Create → Pages
+  2. Upload assets，把整个文件夹拖进去
+  3. Deploy，得到 https://xxx.pages.dev
+
+【方式 D｜用自己的服务器】
+  把文件夹拷到服务器，用任意静态服务器托管即可，例如：
+      npx serve .
+  或直接
+      node server.mjs          # 本项目自带，零依赖
+  再在前面放一个 Nginx / Caddy 反代到你的域名。
+
+────────────────────────────────────
+二、在本机跑（不部署时）
+────────────────────────────────────
+
+  双击  启动.cmd
+  或命令行：node server.mjs
+
+  启动后会打印两个地址：
+    本机访问   http://127.0.0.1:4173
+    局域网访问 http://192.168.x.x:4173   ← 同一 WiFi 下的手机/平板能直接打开
+
+  端口 4173 被占用时会自动往后找 4174、4175 …，不会启动失败。
+
+  ⚠ 不能直接双击 index.html 打开。
+    项目用的是 ES module（import/export），file:// 协议下浏览器会拦截。
+    必须经过 http 服务，上面的方式都可以。
+
+────────────────────────────────────
+三、部署后注意
+────────────────────────────────────
+
+  · 所有数据只存在浏览器 localStorage 里，服务器不保存任何东西。
+    换电脑、换浏览器、清缓存 = 数据没了，重要个案请先「下载 Word」存到本地。
+  · 站点不发任何外部请求（没有 CDN、没有统计、没有字体外链），
+    可以离线使用，也不需要备案时才考虑的数据出境问题。
+  · 想用自定义域名，在托管平台后台加域名 + 按提示配 CNAME 记录即可。

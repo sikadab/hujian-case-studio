@@ -1,0 +1,11 @@
+{
+  "name": "hujian-nursing-case-studio",
+  "version": "1.1.0",
+  "private": true,
+  "description": "护见 · 以人为中心的护理个案分析与报告生成工具",
+  "type": "module",
+  "scripts": {
+    "dev": "node server.mjs",
+    "start": "node server.mjs"
+  }
+}

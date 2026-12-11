@@ -1,0 +1,115 @@
+import http from 'node:http';
+import { readFile, stat } from 'node:fs/promises';
+import { extname, join, normalize, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { networkInterfaces } from 'node:os';
+
+const ROOT = fileURLToPath(new URL('.', import.meta.url));
+const HOST = process.env.HOST || '0.0.0.0';
+
+const MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
+  '.manifest': 'application/manifest+json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.ico': 'image/x-icon',
+  '.woff2': 'font/woff2',
+  '.woff': 'font/woff',
+  '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+};
+
+function lanAddresses() {
+  return Object.values(networkInterfaces())
+    .flat()
+    .filter((nic) => nic && nic.family === 'IPv4' && !nic.internal)
+    .map((nic) => nic.address);
+}
+
+// 端口被占用时自动往后找，避免「重启一下就打不开了」
+async function listenWithFallback(server, startPort) {
+  for (let port = startPort; port < startPort + 20; port += 1) {
+    try {
+      await new Promise((resolve, reject) => {
+        const onError = (error) => {
+          server.removeListener('listening', onListening);
+          reject(error);
+        };
+        const onListening = () => {
+          server.removeListener('error', onError);
+          resolve();
+        };
+        server.once('error', onError);
+        server.once('listening', onListening);
+        server.listen(port, HOST);
+      });
+      return port;
+    } catch (error) {
+      if (error.code !== 'EADDRINUSE') throw error;
+      console.log(`端口 ${port} 已被占用，尝试 ${port + 1} …`);
+    }
+  }
+  throw new Error(`${startPort} 起连续 20 个端口都被占用`);
+}
+
+const server = http.createServer(async (req, res) => {
+  try {
+    const url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
+    let pathname = decodeURIComponent(url.pathname);
+    if (pathname === '/') pathname = '/index.html';
+    const relative = normalize(pathname).replace(/^([/\\])+/, '');
+    const filePath = join(ROOT, relative);
+    if (!filePath.startsWith(ROOT.endsWith(sep) ? ROOT : ROOT + sep)) {
+      res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
+      res.end('Forbidden');
+      return;
+    }
+    const info = await stat(filePath);
+    if (info.isDirectory()) {
+      res.writeHead(302, { Location: `${url.pathname.replace(/\/?$/, '/')}index.html` });
+      res.end();
+      return;
+    }
+    const body = await readFile(filePath);
+    res.writeHead(200, {
+      'Content-Type': MIME[extname(filePath).toLowerCase()] || 'application/octet-stream',
+      'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff'
+    });
+    res.end(body);
+  } catch (error) {
+    if (error?.code === 'ENOENT') {
+      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+      res.end('Not found');
+    } else {
+      console.error(error);
+      res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });
+      res.end('Internal server error');
+    }
+  }
+});
+
+const startPort = Number(process.env.PORT || 4173);
+const port = await listenWithFallback(server, startPort);
+
+console.log('');
+console.log('  护见 · 护理个案工坊已启动');
+console.log('');
+console.log(`  本机访问   http://127.0.0.1:${port}`);
+lanAddresses().forEach((ip) => {
+  console.log(`  局域网访问 http://${ip}:${port}   （同一 WiFi 下的手机 / 平板可打开）`);
+});
+if (port !== startPort) {
+  console.log('');
+  console.log(`  注意：默认端口 ${startPort} 被占用，已改用 ${port}。`);
+}
+console.log('');
+console.log('  按 Ctrl+C 停止。');
+console.log('');
