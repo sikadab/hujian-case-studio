@@ -1,0 +1,14 @@
+{
+  "appId": "com.hujian.studio",
+  "appName": "护见",
+  "webDir": "www",
+  "android": {
+    "allowMixedContent": false,
+    "captureInput": true,
+    "webContentsDebuggingEnabled": false
+  },
+  "server": {
+    "androidScheme": "https"
+  }
+}
+

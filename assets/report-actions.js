@@ -19,6 +19,7 @@ import {
 import { parseClinicalNarrative } from './parser.js';
 import { autofillCase, enrichMissingData } from './autofill.js';
 import { buildReportDocxBlob, buildBlocksDocxBlob } from './docx.js';
+import { saveBlobAs } from './save-file.js';
 import { VIRTUAL_SCENARIOS, generateVirtualCase } from './virtual.js';
 import {
   buildBlocks, removeBlock, updateBlock, renumber, countChars, blockRange
@@ -595,7 +596,7 @@ export function buildVariantMeasures(diagnosis, ctx, used) {
   return pool.filter((t) => !used.includes(t));
 }
 
-export function exportDocx() {
+export async function exportDocx() {
   if (!state.report) { toast('先生成报告'); return; }
   try {
     // 页面显示的就是 Word 里的：优先用章节块（含 AI 修改、手改、增删小节）
@@ -606,14 +607,9 @@ export function exportDocx() {
           author: state.caseData.profile?.author || state.report.author || ''
         })
       : buildReportDocxBlob(state.report, state.format, state.overrides);
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${(state.report.title || '护理个案').replace(/[\\/:*?"<>|]/g, '')}.docx`;
-    document.body.appendChild(a);
-    a.click();
-    setTimeout(() => { a.remove(); URL.revokeObjectURL(url); }, 1500);
-    toast('Word 已下载');
+    const filename = `${(state.report.title || '护理个案').replace(/[\\/:*?"<>|]/g, '')}.docx`;
+    const how = await saveBlobAs(blob, filename);
+    toast(how === 'downloaded' ? 'Word 已下载' : 'Word 已生成，选「保存到文件」即可存下');
   } catch (e) {
     console.error(e);
     toast('导出失败：' + e.message, 'warn');

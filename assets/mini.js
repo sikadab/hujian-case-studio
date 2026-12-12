@@ -28,6 +28,7 @@ import {
   outlineRename, outlineSaveRename, outlineCancelRename,
   outlineAdd, outlineDelete, jumpToOutline
 } from './report-view.js';
+import { saveBlobAs } from './save-file.js';
 import {
   saveLlmSettings, testLlmConnection, parse, enrich,
   loadExample, resetCase, generateFromScenario, generateRandom, generate,
@@ -51,19 +52,13 @@ import {
 /* ------------------------------------------------------------------ */
 
 /** 把文本作为文件下载下来（扩展包导出 / 补丁模板下载共用） */
-function downloadText(text, filename) {
+async function downloadText(text, filename) {
   try {
     const isJson = /\.json$/i.test(filename);
     const blob = new Blob([text], {
       type: isJson ? 'application/json;charset=utf-8' : 'text/plain;charset=utf-8'
     });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    setTimeout(() => { a.remove(); URL.revokeObjectURL(url); }, 1500);
+    await saveBlobAs(blob, filename);
   } catch (e) {
     toast('下载失败：' + e.message, 'warn');
   }
