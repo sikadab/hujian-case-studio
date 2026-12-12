@@ -28,6 +28,8 @@
     </div>
   </noscript>
   <script type="module" src="assets/mini.js?v=20261211a"></script>
+  <!-- 只在 ?dsh-pack=1 时供数给 DSH 右侧栏的「护见打包台」，正常打开不做事 -->
+  <script type="module" src="assets/dsh-bridge.js?v=20261212a"></script>
   <script>
     // 把加载错误直接显示出来，避免「点了没反应」却看不到原因
     window.addEventListener('error', function (e) {
