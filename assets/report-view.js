@@ -1136,7 +1136,7 @@ function renderPatchSection() {
       ` : (pending.length ? '' : '<div class="mod-empty">还没有导入补丁。别人给你一个 .js 补丁文件，导入后在这里审阅。</div>')}
 
       <div class="mod-bar">
-        <input type="file" id="patch-file" accept=".js,text/javascript" hidden />
+        <input type="file" id="patch-file" accept=".js,.json,.txt,text/javascript,application/json,text/plain" hidden />
         <button class="btn btn-primary" type="button" data-patch-import="1">导入补丁</button>
         <button class="btn btn-ghost" type="button" data-patch-template="1">下载模板</button>
         ${accepted.some((p) => p.enabled) ? '<button class="btn btn-ghost" type="button" data-patch-disable-all="1">全部停用</button>' : ''}

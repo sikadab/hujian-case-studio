@@ -196,6 +196,82 @@ export function scanSource(source) {
 const clampText = (v, max) => String(v == null ? '' : v).trim().slice(0, max);
 
 /**
+ * 从「先是一段 JSON、后面跟着给人看的说明」的文本里，切出开头那个完整的对象字面量。
+ * 下载的补丁模板就是这种形状：JSON 后面跟着补丁点清单和提示，直接 JSON.parse 会失败。
+ * 只做字符串/转义/花括号配平，不猜别的语法。
+ */
+function leadingJsonObject(text) {
+  const start = text.indexOf('{');
+  if (start < 0) return null;
+  let depth = 0;
+  let inString = false;
+  let escaped = false;
+  for (let i = start; i < text.length; i += 1) {
+    const ch = text[i];
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (ch === '\\') escaped = true;
+      else if (ch === '"') inString = false;
+      continue;
+    }
+    if (ch === '"') inString = true;
+    else if (ch === '{') depth += 1;
+    else if (ch === '}') {
+      depth -= 1;
+      if (depth === 0) return text.slice(start, i + 1);
+    }
+  }
+  return null;
+}
+
+/**
+ * 把用户选的文件内容收成一份补丁对象。返回 { ok, raw } 或 { ok:false, error }。
+ * 收法按优先级：裸 .js 源码 → 整份 JSON → 开头那段 JSON（模板这种带说明的写法）。
+ */
+export function parsePatchText(text, fileName) {
+  const raw = String(text == null ? '' : text);
+  const name = String(fileName || '');
+
+  // 一份 .js 源码：用文件名当补丁名，整段就是 source
+  if (/\.js$/i.test(name) && !/^\s*\{/.test(raw)) {
+    return {
+      ok: true,
+      raw: {
+        api: PATCH_API,
+        id: 'js-' + name.replace(/\.js$/i, '').replace(/[^\w-]+/g, '-').slice(0, 40),
+        name: name.replace(/\.js$/i, '').slice(0, 60) || '导入的补丁',
+        version: '1.0.0',
+        notes: '直接以 .js 文件导入，没有附带说明',
+        source: raw
+      }
+    };
+  }
+
+  try {
+    return { ok: true, raw: JSON.parse(raw) };
+  } catch (e) {
+    // 往下走：可能是带说明文字的模板
+  }
+
+  const slice = leadingJsonObject(raw);
+  if (slice) {
+    try {
+      return { ok: true, raw: JSON.parse(slice) };
+    } catch (e) {
+      // 落到下面统一报错
+    }
+  }
+
+  const hasExport = /export\s+default/.test(raw);
+  return {
+    ok: false,
+    error: hasExport
+      ? '导入失败：文件里只有源码、没有补丁外壳。要直接导入 .js 源码，文件名得是 .js 且以 export default 开头'
+      : '导入失败：这个文件里找不到合法的 JSON 对象。若用的是下载的模板，请保留开头那个 { ... }，只改里面的字段'
+  };
+}
+
+/**
  * 校验一个补丁文件。返回 { ok, error, patch }。
  * 只检查「是不是一个像样的补丁」，不判断它有没有恶意——那是人的事。
  */

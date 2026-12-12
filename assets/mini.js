@@ -44,7 +44,7 @@ import { listProviders, clearLlmConfig } from './llm.js';
 import { updateBlock, countChars } from './blocks.js';
 import {
   importPatch, acceptPatch, rejectPatch, removePatch, setPatchEnabled,
-  disableAllPatches, reloadPatches, patchTemplate, loadPatches
+  disableAllPatches, reloadPatches, patchTemplate, loadPatches, parsePatchText
 } from './patch.js';
 
 /* ------------------------------------------------------------------ */
@@ -494,26 +494,11 @@ export function initEvents() {
       const reader = new FileReader();
       reader.onload = () => {
         const text = String(reader.result);
-        let raw;
-        // 两种收法：包好的 JSON，或者直接一份 .js 源码（用文件名当补丁名）
-        if (/\.js$/i.test(file.name) && !/^\s*\{/.test(text)) {
-          raw = {
-            api: 1,
-            id: 'js-' + file.name.replace(/\.js$/i, '').replace(/[^\w-]+/g, '-').slice(0, 40),
-            name: file.name.replace(/\.js$/i, '').slice(0, 60) || '导入的补丁',
-            version: '1.0.0',
-            notes: '直接以 .js 文件导入，没有附带说明',
-            source: text
-          };
-        } else {
-          try {
-            raw = JSON.parse(text);
-          } catch (err) {
-            toast('导入失败：既不是合法的 JSON，也不是 .js 源码', 'warn');
-            return;
-          }
-        }
-        const result = importPatch(raw);
+        // 两种收法：包好的 JSON，或者直接一份 .js 源码（用文件名当补丁名）。
+        // 带说明文字的模板也能收：切出开头那段 JSON 就行。
+        const parsed = parsePatchText(text, file.name);
+        if (!parsed.ok) { toast(parsed.error, 'warn'); return; }
+        const result = importPatch(parsed.raw);
         renderShell();
         if (!result.ok) { toast(result.error || result.message, 'warn'); return; }
         toast('已导入，请往下看源码并确认后才会生效');
