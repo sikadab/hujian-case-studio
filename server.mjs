@@ -26,7 +26,9 @@ const MIME = {
   '.ico': 'image/x-icon',
   '.woff2': 'font/woff2',
   '.woff': 'font/woff',
-  '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+  '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  // 安卓包：给对的类型，手机点链接才会直接进安装器，而不是当成未知文件
+  '.apk': 'application/vnd.android.package-archive'
 };
 
 function lanAddresses() {
