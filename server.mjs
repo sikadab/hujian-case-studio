@@ -6,7 +6,9 @@ import { fileURLToPath } from 'node:url';
 import { networkInterfaces } from 'node:os';
 
 const ROOT = fileURLToPath(new URL('.', import.meta.url));
-const HOST = process.env.HOST || '0.0.0.0';
+// 不写死 0.0.0.0：tunnelmole / serveo 这类隧道连的是 localhost，
+// 会先解析到 ::1，只绑 IPv4 就返回 502。留空让 Node 绑双栈（:: 同时收 IPv4）。
+const HOST = process.env.HOST || '';
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -49,7 +51,8 @@ async function listenWithFallback(server, startPort) {
         };
         server.once('error', onError);
         server.once('listening', onListening);
-        server.listen(port, HOST);
+        if (HOST) server.listen(port, HOST);
+        else server.listen(port);
       });
       return port;
     } catch (error) {
