@@ -4,6 +4,12 @@
 
 它把护理评估资料组织成一份完整的、可打印的护理个案报告：从患者画像、护理评估、风险提示，到护理诊断优先级、个体化目标与措施、评价、讨论和出院指导。
 
+## 在线直接用（已部署）
+
+- **网页版**：<https://sikadab.github.io/hujian-case-studio/> —— 手机、电脑打开就能用，可「添加到主屏幕」当 App。
+- **安卓版**：<https://github.com/sikadab/hujian-case-studio/releases/download/v1.0.0/hujian-app-debug.apk> —— 下载后直接安装（首次需允许「安装未知来源应用」）。
+- 个案数据只存在你自己的浏览器里，不上传服务器；配置的 API Key 也只留在本机。
+
 ## 启动（点开即用）
 
 **Windows：双击 `一键使用.cmd`。**
