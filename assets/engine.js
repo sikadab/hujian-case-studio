@@ -1210,7 +1210,9 @@ function orig_buildProfileRows(data, ctx) {
     .split(/[，,]/)[0]
     .replace(/(?:现|目前|为)?术后第?\s*\d+\s*天.*$/, '')
     .trim();
-  const postOpDay = (rawSurgery.match(/术后第\s*(\d+)\s*天/) || [])[1];
+  const postOpDay = (rawSurgery.match(/术后第\s*(\d+)\s*天/) || [])[1]
+    // 手术名里不再带病程阶段，术后天数就回现病史里找
+    || ([p.currentHistory, p.narrative].filter(Boolean).join(' ').match(/术后第\s*(\d+)\s*天/) || [])[1];
   const rows = [
     ['姓名', text(p.name)],
     ['性别 / 年龄', [text(p.gender), ctx.age ? `${ctx.age} 岁` : ''].filter(Boolean).join(' / ')],

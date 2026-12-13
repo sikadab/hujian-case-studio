@@ -115,7 +115,8 @@ const TABLE_NOTES = {
 };
 
 /* 一般资料：去掉空值和「未记录」占位，留成两列表格的行 */
-const EMPTY_CELLS = ['未记录', '无', '未填写', '—', '-'];
+// 「无」是有信息量的结论（如过敏史：无），不能当空值丢掉，否则表 1 会缺行
+const EMPTY_CELLS = ['未记录', '未填写', '—', '-'];
 function profileTableRows(rows) {
   return (rows || [])
     .filter(([k, v]) => k && v && !EMPTY_CELLS.includes(String(v).trim()))

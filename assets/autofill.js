@@ -205,6 +205,24 @@ export function enrichMissingData(data) {
   a.psycho = a.psycho || {};
 
   const corpus = [p.diagnosis, p.chiefComplaint, p.currentHistory, p.surgery].filter(Boolean).join(' ');
+
+  // 一般资料：表 1 要成行。这里补的是行政性项目（不是测量值），
+  // 补了会在 autoFilled 里记一笔，界面会显示「已自动补全 N 项」。
+  // 明确不补身高、体重、BMI 和任何检验值——那些是临床数据，宁可空着。
+  const blankField = (v) => v === undefined || v === null || String(v).trim() === '';
+  const putProfile = (key, value, label) => {
+    if (!blankField(p[key])) return;
+    p[key] = value;
+    filled.push({ path: key, label, value: String(value) });
+  };
+
+  putProfile('allergy', '无', '过敏史');
+  // 护理级别交给 autofillCase 的 pickNursingLevel，按病种判断更准，这里不抢先填。
+  if (blankField(p.admissionDate)) {
+    const d = new Date();
+    const pad = (n) => String(n).padStart(2, '0');
+    putProfile('admissionDate', `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`, '入院日期');
+  }
   const preset = presetFor(corpus);
 
   const blank = (v) => v === undefined || v === null || String(v).trim() === '';
