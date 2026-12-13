@@ -871,8 +871,8 @@ export async function aiReviseCase(instruction) {
       '',
       '【输出要求】',
       '只输出 JSON，结构如下，不要任何解释：',
-      '{"blocks":[{"type":"h1","text":"病例介绍"},{"type":"h2","text":"一般资料"},{"type":"p","text":"段落内容"},{"type":"h2","text":"呼吸系统护理"},{"type":"h3","text":"人工气道管理"},{"type":"p","text":"子标题下的措施段落"},{"type":"table","caption":"表 2　护理诊断及优先级","head":["优先级","护理诊断","相关因素"],"rows":[["首优","有跌倒的危险","与高龄有关"]]},{"type":"ref","text":"[1] 文献"}]}',
-      'type 只能是 h1、h2、h3、p、table、ref。',
+      '{"blocks":[{"type":"title","text":"一例78岁女性股骨颈骨折合并高血压患者的围手术期护理"},{"type":"h1","text":"病例介绍"},{"type":"h2","text":"一般资料"},{"type":"p","text":"段落内容"},{"type":"h2","text":"呼吸系统护理"},{"type":"h3","text":"人工气道管理"},{"type":"p","text":"子标题下的措施段落"},{"type":"table","caption":"表 2　护理诊断及优先级","head":["优先级","护理诊断","相关因素"],"rows":[["首优","有跌倒的危险","与高龄有关"]]},{"type":"ref","text":"[1] 文献"}]}',
+      'type 只能是 title、h1、h2、h3、p、table、ref。title 只出现一次、放在最前面，正文各章用 h1，章下小节用 h2，小节下的细目用 h3；不要把主标题写成 h1，否则整篇标题会降一级。',
       '护理措施的系统标题（如「呼吸系统护理」）下必须保留或补齐 2–4 个 h3 子标题，每个子标题后再写正文；不要为了省事把子标题压成普通段落。',
       '标着 [表格开始]/[表格结束] 的内容必须原样用 table 类型返回，head 是列名数组，rows 是每行单元格数组；不要把它变成普通段落。',
       '标题不要自己编号，按顺序写就行，系统会自动编号。',
@@ -906,8 +906,9 @@ export async function aiReviseCase(instruction) {
 
     // 保留原有标题/摘要/关键词，其余按模型结果重建
     const head = state.blocks.filter((b) => ['title', 'abstract', 'keywords'].includes(b.type));
-    const rebuilt = next
-      .filter((b) => b && b.type && String(b.text || '').trim())
+    let rebuilt = next
+      // 表格块没有 text 字段，只看 text 会把模型返回的表格整块丢掉
+      .filter((b) => b && b.type && (b.type === 'table' ? (String(b.caption || '').trim() || (b.rows || []).length) : String(b.text || '').trim()))
       .map((b, i) => {
         const id = 'rev' + i + '_' + Date.now().toString(36);
         if (b.type === 'table') {
@@ -922,12 +923,47 @@ export async function aiReviseCase(instruction) {
         }
         return {
           id,
-          type: b.type === 'h1' ? 'h1' : b.type === 'h2' ? 'h2' : b.type === 'h3' ? 'h3' : b.type === 'ref' ? 'ref' : 'p',
+          type: b.type === 'title' ? 'title' : b.type === 'h1' ? 'h1' : b.type === 'h2' ? 'h2' : b.type === 'h3' ? 'h3' : b.type === 'ref' ? 'ref' : 'p',
           text: String(b.text || '').trim(),
           source: 'ai',
           parentH2: b.type === 'p' || b.type === 'h3'
         };
       });
+
+    // 原文已有主标题时，模型再给一个 title 就重复了
+    if (head.some((b) => b.type === 'title')) rebuilt = rebuilt.filter((b) => b.type !== 'title');
+
+    // 模型偶尔把「摘要」「关键词」也当正文小节返回，而这三块已从原文保留，先去掉重复
+    {
+      const drop = new Set();
+      for (let i = 0; i < rebuilt.length; i += 1) {
+        const b = rebuilt[i];
+        const isHead = b.type === 'h1' || b.type === 'h2' || b.type === 'h3';
+        const label = String(b.text || '').replace(/[\s　]/g, '').replace(/^[\d.]+/, '');
+        const dupHead = isHead && (label === '摘要' || label === '关键词');
+        const dupPara = b.type === 'p' && /^关键词[:：]/.test(String(b.text || ''));
+        if (!dupHead && !dupPara) continue;
+        drop.add(i);
+        if (isHead) {
+          for (let j = i + 1; j < rebuilt.length && !['h1', 'h2', 'h3'].includes(rebuilt[j].type); j += 1) drop.add(j);
+        }
+      }
+      if (drop.size) rebuilt = rebuilt.filter((_, i) => !drop.has(i));
+    }
+
+    // 标题层级纠正：模型常把文档主标题写成 h1（或整篇降一级），不纠正的话 8 章会挤成一个 h1
+    {
+      const norm = (s) => String(s || '').replace(/[\s　]/g, '');
+      const titleText = norm(head.find((b) => b.type === 'title')?.text);
+      const first = rebuilt[0];
+      if (first && first.type === 'h1' && titleText) {
+        const t = norm(first.text);
+        if (t === titleText || t.includes(titleText) || titleText.includes(t)) rebuilt = rebuilt.slice(1);
+      }
+      if (!rebuilt.some((b) => b.type === 'h1') && rebuilt.some((b) => b.type === 'h2')) {
+        rebuilt = rebuilt.map((b) => (b.type === 'h2' ? { ...b, type: 'h1' } : b.type === 'h3' ? { ...b, type: 'h2' } : b));
+      }
+    }
 
     // 保险：AI 可能把表格写成普通段落，导致整张表消失。对比改前改后，缺失的表格自动补回
     const oldTables = state.blocks.filter((b) => b.type === 'table');
@@ -935,14 +971,27 @@ export async function aiReviseCase(instruction) {
     let merged = rebuilt;
     if (oldTables.length > newTables.length) {
       const missing = oldTables.slice(newTables.length);
-      // 按表格标题找到对应的章节位置插回去
+      const headAt = (re) => merged.findIndex((b) => (b.type === 'h1' || b.type === 'h2') && re.test(String(b.text || '')));
+      // 先按表题找章节；找不到就用改前这张表上面的标题兜底；再找不到就放到参考文献前，别让数据悄悄丢
       missing.forEach((tb) => {
         const cap = String(tb.caption || '');
         let at = -1;
-        if (/诊断/.test(cap)) at = merged.findIndex((b) => b.type === 'h1' && /护理诊断/.test(b.text));
-        else if (/评价/.test(cap)) at = merged.findIndex((b) => b.type === 'h1' && /护理评价/.test(b.text));
-        else if (/风险|评估/.test(cap)) at = merged.findIndex((b) => b.type === 'h2' && /风险/.test(b.text));
-        if (at >= 0) merged = [...merged.slice(0, at + 1), tb, ...merged.slice(at + 1)];
+        if (/诊断/.test(cap)) at = headAt(/护理诊断/);
+        else if (/评价/.test(cap)) at = headAt(/护理评价/);
+        else if (/一般资料/.test(cap)) at = headAt(/一般资料|病例介绍/);
+        else if (/风险|评估/.test(cap)) at = headAt(/风险评估|护理评估/);
+        if (at < 0) {
+          const oldAt = state.blocks.indexOf(tb);
+          for (let i = oldAt - 1; i >= 0; i -= 1) {
+            if (!['h1', 'h2', 'h3'].includes(state.blocks[i].type)) continue;
+            const key = String(state.blocks[i].text || '').replace(/^\s*\d+(\.\d+)*\s*/, '').replace(/[:：].*$/, '').trim();
+            if (key) at = merged.findIndex((b) => (b.type === 'h1' || b.type === 'h2' || b.type === 'h3') && String(b.text || '').includes(key));
+            break;
+          }
+        }
+        if (at < 0) at = merged.findIndex((b) => b.type === 'ref');
+        if (at < 0) merged = [...merged, tb];
+        else merged = [...merged.slice(0, at + 1), tb, ...merged.slice(at + 1)];
       });
     }
 
