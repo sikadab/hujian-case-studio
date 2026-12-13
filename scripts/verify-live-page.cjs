@@ -1,7 +1,7 @@
 /* 在真实运行的护见站点上核对摘要/关键词/表格渲染 */
 const { launchBrowser } = require('../../tmp/pw-setup.cjs');
 
-const URL = process.env.HJ_URL || 'http://127.0.0.1:4400/';
+const URL = process.env.HJ_URL || 'http://127.0.0.1:' + (process.env.HJ_PORT || '4173') + '/';
 
 (async () => {
   const browser = await launchBrowser();

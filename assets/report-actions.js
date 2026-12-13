@@ -673,7 +673,13 @@ export async function blockAction(action, id) {
     case 'up':
     case 'down': {
       const { moveSection } = await import('./blocks.js');
-      commit(moveSection(blocks, id, action === 'up' ? -1 : 1), '已移动');
+      const next = moveSection(blocks, id, action === 'up' ? -1 : 1);
+      // moveSection 在「已经是第一个/最后一个」时原样返回，这里不能假装成功
+      if (next === blocks || next.every((b, i) => b.id === blocks[i].id)) {
+        toast(action === 'up' ? '这一节已经是最前面了' : '这一节已经是最后面了', 'warn');
+        return;
+      }
+      commit(next, '已移动');
       break;
     }
     case 'addh2': {

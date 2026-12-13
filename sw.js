@@ -10,7 +10,8 @@
  *      逐个核对，漏一个文件就报错，避免「离线打开一片空白」。
  */
 
-const VERSION = 'v1';
+// 改了 PRECACHE 清单就顺手改 VERSION：老缓存是另一把钥匙，不会和新的混在一起。
+const VERSION = 'v3';
 const CACHE = `hujian-${VERSION}`;
 
 const PRECACHE = [
@@ -22,6 +23,7 @@ const PRECACHE = [
   './assets/core.js',
   './assets/data.js',
   './assets/docx.js',
+  './assets/dsh-bridge.js',
   './assets/engine.js',
   './assets/importer.js',
   './assets/llm.js',
@@ -32,6 +34,7 @@ const PRECACHE = [
   './assets/report-actions.js',
   './assets/report-history.js',
   './assets/report-view.js',
+  './assets/save-file.js',
   './assets/virtual.js',
   './assets/mini.js',
   './assets/mini.css',

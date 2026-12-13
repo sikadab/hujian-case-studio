@@ -1,7 +1,7 @@
 /* 在多个端口上核对摘要标签是否存在，并列出所有渲染摘要的容器 */
 const { launchBrowser } = require('../../tmp/pw-setup.cjs');
 
-const PORTS = [4400, 4501];
+const PORTS = [Number(process.env.HJ_PORT) || 4173];
 
 (async () => {
   const browser = await launchBrowser();

@@ -350,11 +350,15 @@ export function initEvents() {
 
     const delBtn = e.target.closest('[data-del]');
     if (delBtn) {
+      const goneId = delBtn.dataset.del;
       try {
         const list = JSON.parse(localStorage.getItem(STORE_LIBRARY) || '[]')
-          .filter((x) => x.id !== delBtn.dataset.del);
+          .filter((x) => x.id !== goneId);
         localStorage.setItem(STORE_LIBRARY, JSON.stringify(list));
       } catch (err) { /* ignore */ }
+      // 删的正好是当前打开这篇时，先断开草稿与它的绑定：
+      // 否则 refreshLibraryNow 会立刻把当前草稿重新写回列表，点了等于没删。
+      if (state.draftMeta?.id === goneId) state.draftMeta = null;
       refreshLibraryNow();
       renderShell();
       return;

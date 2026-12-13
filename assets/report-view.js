@@ -458,9 +458,11 @@ export function renderReportPage() {
 }
 
 export function fontStack(id) {
-  if (id === 'hei') return '"Microsoft YaHei","PingFang SC",sans-serif';
-  if (id === 'kai') return 'KaiTi,"Kaiti SC",serif';
-  return 'SimSun,"Songti SC",serif';
+  // 字体名一律用单引号：这段字符串要塞进 style="..." 的双引号里，
+  // 用双引号会在第一个字体名处把属性截断，后面的 --doc-size/--doc-line 全丢。
+  if (id === 'hei') return "'Microsoft YaHei','PingFang SC',sans-serif";
+  if (id === 'kai') return "'KaiTi','Kaiti SC',serif";
+  return "'SimSun','Songti SC',serif";
 }
 
 /* ------------------------------------------------------------------ */

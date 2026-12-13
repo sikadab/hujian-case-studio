@@ -559,33 +559,80 @@ export function insertAt(blocks, index, block) {
   return [...blocks.slice(0, index), next, ...blocks.slice(index)];
 }
 
-/** 移动整个 h2 小节到目标位置 */
+/**
+ * 上移/下移一节。
+ * 只和「同一父节内的同级标题」互换：一级标题在全篇内换，二级标题限制在同一章内，
+ * 三级标题限制在同一节内 —— 否则把末节往下拖会跨章，编号重排后内容就串位了。
+ */
 export function moveSection(blocks, id, delta) {
-  const range = blockRange(blocks, id);
-  if (!range) return blocks;
-  const section = blocks.slice(range.start, range.end);
-  const head = section[0];
-  const target = delta < 0 ? blocks.slice(0, range.start) : blocks.slice(range.end);
+  const index = blocks.findIndex((b) => b.id === id);
+  if (index < 0) return blocks;
+  const level = blocks[index]?.type;
+  if (level !== 'h1' && level !== 'h2' && level !== 'h3') return blocks;
 
-  // 仅在同类 h2 之间移动
-  const h2Indexes = blocks
-    .map((b, i) => (b.type === 'h2' ? i : -1))
-    .filter((i) => i >= 0);
-  const pos = h2Indexes.indexOf(range.start);
-  if (pos < 0) return blocks;
+  const scope = sectionScope(blocks, index, level);
+  const peers = [];
+  for (let i = scope.start; i < scope.end; i += 1) {
+    if (blocks[i].type === level) peers.push(i);
+  }
+  const pos = peers.indexOf(index);
   const swapPos = pos + delta;
-  if (swapPos < 0 || swapPos >= h2Indexes.length) return blocks;
+  if (pos < 0 || swapPos < 0 || swapPos >= peers.length) return blocks;
 
-  const otherStart = h2Indexes[swapPos];
-  const otherRange = blockRange(blocks, blocks[otherStart].id);
+  const range = sectionRange(blocks, index);
+  const otherRange = sectionRange(blocks, peers[swapPos]);
+
+  const section = blocks.slice(range.start, range.end);
   const other = blocks.slice(otherRange.start, otherRange.end);
-
   const first = Math.min(range.start, otherRange.start);
   const last = Math.max(range.end, otherRange.end);
-  const middle = blocks.slice(first, last);
-  const rebuilt = delta < 0 ? [...other, ...section] : [...section, ...other];
+  // delta < 0 时 other 在上面，要把它挪到前面；delta > 0 时 other 在下面，要让它排前面
+  const rebuilt = delta < 0 ? [...section, ...other] : [...other, ...section];
 
   return [...blocks.slice(0, first), ...rebuilt, ...blocks.slice(last)];
+}
+
+const HEADING_RANK = { h1: 0, h2: 1, h3: 2 };
+
+/**
+ * 一节的真实范围：从标题到「下一个同级或更高级标题」为止。
+ * 不能用 blockRange —— 它对 h1 只返回标题本身，对 h3 又会越过后面的 h3，
+ * 用它搬章会把小节留在原地，搬 h3 会把后面的小节一起卷走。
+ */
+function sectionRange(blocks, index) {
+  const rank = HEADING_RANK[blocks[index]?.type];
+  if (rank === undefined) return { start: index, end: index + 1 };
+  let end = blocks.length;
+  for (let i = index + 1; i < blocks.length; i += 1) {
+    const other = HEADING_RANK[blocks[i].type];
+    if (other !== undefined && other <= rank) {
+      end = i;
+      break;
+    }
+  }
+  return { start: index, end };
+}
+
+/** 同级标题可以互换的边界 */
+function sectionScope(blocks, index, level) {
+  if (level === 'h1') return { start: 0, end: blocks.length };
+  const parentType = level === 'h2' ? 'h1' : 'h2';
+  let start = 0;
+  for (let i = index; i >= 0; i -= 1) {
+    if (blocks[i].type === parentType) {
+      start = i;
+      break;
+    }
+  }
+  let end = blocks.length;
+  for (let i = index + 1; i < blocks.length; i += 1) {
+    const t = blocks[i].type;
+    if (t === parentType || (parentType === 'h2' && t === 'h1')) {
+      end = i;
+      break;
+    }
+  }
+  return { start, end };
 }
 
 /** 重新编号：1 病例介绍 / 1.1 … / 表 1 表 2 */

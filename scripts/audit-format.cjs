@@ -1,7 +1,7 @@
 /* 体检：当前版式类名、三线表各层边框、标题/正文排版参数 */
 const { launchBrowser } = require('../../tmp/pw-setup.cjs');
 
-const URL = process.env.HJ_URL || 'http://127.0.0.1:4400/';
+const URL = process.env.HJ_URL || 'http://127.0.0.1:' + (process.env.HJ_PORT || '4173') + '/';
 
 (async () => {
   const browser = await launchBrowser();

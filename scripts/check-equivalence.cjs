@@ -2,9 +2,11 @@
  * v1 的比对把「多了一行 import」误判成一整片错位，这里先把头部差分掉。
  */
 const fs = require('node:fs');
+const path = require('node:path');
 
-const A = fs.readFileSync('hujian-case-studio/assets/engine.js', 'utf8');
-const B = fs.readFileSync('hujian-case-studio/scripts/fixtures/engine-before-patch.js', 'utf8');
+const ROOT = path.join(__dirname, '..');
+const A = fs.readFileSync(path.join(ROOT, 'assets/engine.js'), 'utf8');
+const B = fs.readFileSync(path.join(ROOT, 'scripts/fixtures/engine-before-patch.js'), 'utf8');
 
 /** 只保留「函数定义及其函数体」，丢掉 import / 导出语句 / 绑定块 */
 function bodyOnly(src) {
