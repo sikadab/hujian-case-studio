@@ -474,6 +474,9 @@ export async function generateWithLlm(data) {
     }
 
     state.blockChars = countChars(state.blocks);
+    if (!blocksLookUsable(state.blocks)) {
+      throw new Error('生成结果不完整（只有标题或正文过少），请确认病例资料已识别后重试');
+    }
     state.genInfo = {
       mode: 'ai',
       model: state.llm?.model || '',
@@ -787,6 +790,25 @@ export function blocksToOutline(blocks) {
   return lines.join('\n');
 }
 
+/** 正文块（不含标题/摘要/关键词）的字数 */
+export function bodyCharCount(blocks) {
+  return (blocks || []).reduce((n, b) => (
+    ['title', 'abstract', 'keywords'].includes(b.type) ? n : n + String(b.text || '').length
+  ), 0);
+}
+
+/**
+ * 结果够不够格当一份文档。
+ * 只有标题、正文过少、没有一级标题、没有像样的段落，都算生成失败——
+ * 否则半截结果会覆盖原文，用户打开只看到一行标题。
+ */
+export function blocksLookUsable(blocks) {
+  if (!Array.isArray(blocks) || !blocks.length) return false;
+  const hasH1 = blocks.some((b) => b.type === 'h1');
+  const paras = blocks.filter((b) => b.type === 'p' && String(b.text || '').trim().length >= 20).length;
+  return hasH1 && paras >= 3 && bodyCharCount(blocks) >= 400;
+}
+
 /** 快速修改：预设的常用指令 */
 const QUICK_EDITS = [
   { label: '写得更详细', prompt: '在保持结构不变的前提下，把护理措施部分写得更详细具体，补充操作要点、频次、观察指标和注意事项。' },
@@ -847,6 +869,7 @@ export async function aiReviseCase(instruction) {
       '文档主标题（type=title）按论文题名规范写：「一例<年龄>〈性别〉<主诊断>合并<主要合并症>患者的<阶段><护理类型>」，要素是例数、一般情况、主诊断、主要合并症、围手术期或术后阶段、护理类型；不要写「个性化」「优质护理」这类评价性用词，也不要在题名里重复「个案分析」。',
       '各级小标题用规范的护理术语（如「呼吸系统护理」「气道与氧疗管理」「并发症观察与处理」），不要用口语化或宣传式说法。',
       '保留原有的参考文献条目，不要删掉参考文献。',
+      '整篇必须在一次输出里写完：内容确实太多时，宁可压缩措辞、合并重复段落，也不要省略任何小节，更不能写到一半停下。',
       '不要编造原文没有的生命体征、检验值等临床数据。'
     ].join('\n');
 
@@ -857,7 +880,7 @@ export async function aiReviseCase(instruction) {
         { role: 'user', content: prompt }
       ],
       state.llm,
-      { temperature: 0.5, maxTokens: 6000 }
+      { temperature: 0.5, maxTokens: MAX_OUTPUT_TOKENS }
     );
 
     const raw = reviseResult.content ?? String(reviseResult);
@@ -913,7 +936,19 @@ export async function aiReviseCase(instruction) {
       });
     }
 
-    state.blocks = renumber([...head, ...merged]);
+    // 半截结果不能覆盖原文：被截断且明显变短，就整次作废，让用户调小篇幅再来
+    const before = bodyCharCount(state.blocks);
+    const after = bodyCharCount(merged);
+    if (wasTruncated && after < before * 0.7) {
+      throw new Error('模型单次输出放不下整篇，这次没有保存（原文未动）。请把「生成要求」的篇幅调小，或改成按小节改');
+    }
+
+    const candidate = renumber([...head, ...merged]);
+    if (!blocksLookUsable(candidate)) {
+      throw new Error('模型返回的内容不完整（只剩标题或正文过少），这次没有保存（原文未动）');
+    }
+
+    state.blocks = candidate;
     state.blockChars = countChars(state.blocks);
     pushVersion('AI 修改：' + ask.slice(0, 16), 'ai');
     state.revising = false;
@@ -925,7 +960,7 @@ export async function aiReviseCase(instruction) {
     saveDraft();
     renderShell();
     toast('已按你的要求改好' + (usage?.tokensText ? '，消耗 ' + usage.tokensText : '')
-      + (wasTruncated ? '；但输出被截断，末尾可能缺失，可提高篇幅上限后重试' : ''), wasTruncated ? 'warn' : 'info');
+      + (wasTruncated ? '；模型输出接近上限，末尾几节可能有缺失，建议点开最后两节核对' : ''), wasTruncated ? 'warn' : 'info');
   } catch (error) {
     state.revising = false;
     state.llmStatus = 'error';
@@ -1177,12 +1212,15 @@ export async function fillEmptySections() {
 }
 
 /** 把「生成要求」翻译成给模型的指令 */
+/** 单次请求能要的最大输出；DeepSeek / OpenAI 兼容接口普遍就是 8192，超过会被服务端拒掉 */
+export const MAX_OUTPUT_TOKENS = 8192;
+
 /** 按篇幅与详细度决定输出长度上限，避免被截断 */
 export function tokenBudget() {
   const len = state.require?.length || 'standard';
   const detail = state.require?.detail || 'normal';
-  const base = { brief: 2500, standard: 4000, detailed: 6000, thorough: 8000 }[len] || 4000;
-  return detail === 'fine' ? Math.min(base + 2500, 8000) : base;
+  const base = { brief: 2500, standard: 4500, detailed: 6000, thorough: 7300 }[len] || 4500;
+  return Math.min(detail === 'fine' ? base + 2000 : base, MAX_OUTPUT_TOKENS);
 }
 
 export function buildRequirePrompt() {

@@ -436,7 +436,8 @@ export async function callChat(messages, config = loadLlmConfig(), options = {})
       body: JSON.stringify({
         model,
         temperature: options.temperature ?? 0.6,
-        max_tokens: options.maxTokens || 1500,
+        // 不要超过 8192：多数兼容接口超了会直接 400，长文反而更写不完
+        max_tokens: Math.min(options.maxTokens || 1500, 8192),
         messages
       }),
       signal: controller.signal
