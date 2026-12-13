@@ -11,7 +11,7 @@
  */
 
 // 改了 PRECACHE 清单就顺手改 VERSION：老缓存是另一把钥匙，不会和新的混在一起。
-const VERSION = 'v3';
+const VERSION = 'v4';
 const CACHE = `hujian-${VERSION}`;
 
 const PRECACHE = [
@@ -98,3 +98,4 @@ async function networkFirst(request) {
     throw error;
   }
 }
+
