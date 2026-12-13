@@ -97,10 +97,9 @@ export async function parseWithLlm(narrative) {
   } catch (error) {
     state.llmStatus = 'error';
     state.llmError = error.message;
-    renderShell();
-    toast(`模型识别失败：${error.message}，已改用本地规则`, 'warn');
-    // 降级
-    parseWithRules(narrative, { keepStatus: true });
+    // 降级时把失败原因带进同一条提示：两条 toast 前后脚弹出，后一条会把前一条盖掉，
+    // 用户只会看到「本地规则识别到 N 项」，根本不知道模型已经失败过。
+    parseWithRules(narrative, { keepStatus: true, failedReason: error.message });
   }
 }
 
@@ -113,6 +112,10 @@ export function parseWithRules(narrative, options = {}) {
   renderShell();
 
   const got = Object.entries(r.profile).filter(([, v]) => String(v || '').trim()).length;
+  if (options.failedReason) {
+    toast(`模型识别失败：${options.failedReason}　已改用本地规则，识别到 ${got} 项资料`, 'warn');
+    return;
+  }
   toast(`本地规则识别到 ${got} 项资料${r.profile.diagnosis ? '，诊断为「' + r.profile.diagnosis + '」' : ''}`);
 }
 

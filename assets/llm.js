@@ -205,7 +205,7 @@ export async function extractCaseWithLLM(narrative, config = loadLlmConfig(), op
   } catch (error) {
     clearTimeout(timer);
     if (error.name === 'AbortError') throw new Error('模型响应超时，请检查网络或稍后重试');
-    throw new Error(`无法连接模型服务：${error.message}`);
+    throw new Error(connectErrorText(error, '模型服务'));
   }
   clearTimeout(timer);
 
@@ -451,6 +451,15 @@ export function outputCeiling(config = loadLlmConfig()) {
   return accepted > 0 ? Math.min(accepted, MAX_OUTPUT_CEILING) : MAX_OUTPUT_CEILING;
 }
 
+/** 浏览器给的原文是 "Failed to fetch" 这类英文，护士看不懂，这里翻成人话 */
+function connectErrorText(error, what = '模型服务') {
+  const raw = String(error?.message || error || '');
+  if (/failed to fetch|networkerror|load failed|fetch failed|net::/i.test(raw)) {
+    return `连不上${what}（网络不通，或设置里的接口地址填错了）`;
+  }
+  return `无法连接${what}：${raw}`;
+}
+
 /** 只有「和 token / 长度有关」的报错才值得降档重试，模型名写错之类不能重试 */
 function looksLikeTokenLimit(text = '') {
   return /max[_ ]?tokens?|max(imum)? (output|completion)|context (length|window)|token limit|too many tokens|exceed/i.test(String(text));
@@ -497,7 +506,7 @@ export async function callChat(messages, config = loadLlmConfig(), options = {})
       if (error.name === 'AbortError') {
         throw new Error(`模型响应超时（${Math.round(timeout / 1000)} 秒）`);
       }
-      throw new Error(`无法连接模型：${error.message}`);
+      throw new Error(connectErrorText(error, '模型'));
     }
     clearTimeout(timer);
 
@@ -521,7 +530,7 @@ export async function callChat(messages, config = loadLlmConfig(), options = {})
   }
 
   if (!response || !response.ok) {
-    throw new Error(`模型不接受较长的单次输出${limitError ? '：' + limitError : ''}`);
+    throw new Error(`模型不接受较长的单次输出（已自动降档重试仍失败），请把篇幅调小，或减少小标题层级`);
   }
   const data = await response.json();
   const content = data?.choices?.[0]?.message?.content || '';
