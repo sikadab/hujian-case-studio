@@ -27,7 +27,8 @@ import {
 import { activePacks } from './mods.js';
 import {
   listProviders, saveLlmConfig, clearLlmConfig, isConfigured,
-  extractCaseWithLLM, mapLlmResultToCase, estimateUsage
+  extractCaseWithLLM, mapLlmResultToCase, estimateUsage,
+  MAX_OUTPUT_CEILING, outputCeiling
 } from './llm.js';
 /* ------------------------------------------------------------------ */
 /* 动作                                                                */
@@ -1212,15 +1213,22 @@ export async function fillEmptySections() {
 }
 
 /** 把「生成要求」翻译成给模型的指令 */
-/** 单次请求能要的最大输出；DeepSeek / OpenAI 兼容接口普遍就是 8192，超过会被服务端拒掉 */
-export const MAX_OUTPUT_TOKENS = 8192;
+/**
+ * 单次请求能要的最大输出。
+ *
+ * 不写死一个「安全值」：各接口的上限差很多，写死小的长文永远写不完。
+ * 这里给到理论上限，实际发送时由 llm.js 的 outputCeiling() 收敛——
+ * 撞到接口上限会减半重试，并把能用的那档记住。
+ */
+export const MAX_OUTPUT_TOKENS = MAX_OUTPUT_CEILING;
 
-/** 按篇幅与详细度决定输出长度上限，避免被截断 */
+/** 按篇幅与详细度决定输出长度上限；真正发出去时还会被接口实测上限再收敛一次 */
 export function tokenBudget() {
   const len = state.require?.length || 'standard';
   const detail = state.require?.detail || 'normal';
-  const base = { brief: 2500, standard: 4500, detailed: 6000, thorough: 7300 }[len] || 4500;
-  return Math.min(detail === 'fine' ? base + 2000 : base, MAX_OUTPUT_TOKENS);
+  const base = { brief: 8000, standard: 16000, detailed: 32000, thorough: 48000 }[len] || 16000;
+  const want = detail === 'fine' ? base + 8000 : base;
+  return Math.min(want, MAX_OUTPUT_TOKENS, Math.max(outputCeiling(), 2048));
 }
 
 export function buildRequirePrompt() {

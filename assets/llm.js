@@ -412,6 +412,50 @@ export function mapLlmResultToCase(result) {
   };
 }
 
+/**
+ * 输出上限：先按这个值去要，接口不认就自动往下降，并把降下来的结果记住。
+ *
+ * 为什么不是写死一个安全值：各家接口的输出上限差很多（8k / 16k / 32k / 64k），
+ * 写死小的，长文永远写不完；写死大的，小接口直接 400。所以这里按「能要多少要多少」
+ * 处理——先探上限，撞墙就减半重试，成功的那档缓存到 localStorage，
+ * 下次同类请求不再重复撞墙。
+ */
+export const MAX_OUTPUT_CEILING = 65536;
+const STORE_OUTPUT_LIMIT = 'hujian-max-output@1';
+
+function limitKey(config, provider) {
+  const base = (config.baseURL || provider.baseURL || '').replace(/\/+$/, '');
+  return `${config.provider || 'deepseek'}|${config.model || provider.model}|${base}`;
+}
+
+function loadLimitState() {
+  try { return JSON.parse(localStorage.getItem(STORE_OUTPUT_LIMIT) || '{}') || {}; } catch { return {}; }
+}
+
+function saveLimitState(next) {
+  try { localStorage.setItem(STORE_OUTPUT_LIMIT, JSON.stringify(next)); } catch { /* 私密模式写不进去就算了 */ }
+}
+
+function rememberLimit(config, provider, patch) {
+  const state = loadLimitState();
+  const key = limitKey(config, provider);
+  state[key] = { ...(state[key] || {}), ...patch };
+  saveLimitState(state);
+}
+
+/** 这个接口当前已知能接受的最大输出 token；没探过就先按上限给 */
+export function outputCeiling(config = loadLlmConfig()) {
+  const provider = PROVIDERS[config.provider] || PROVIDERS.deepseek;
+  const entry = loadLimitState()[limitKey(config, provider)];
+  const accepted = Number(entry?.accepted) || 0;
+  return accepted > 0 ? Math.min(accepted, MAX_OUTPUT_CEILING) : MAX_OUTPUT_CEILING;
+}
+
+/** 只有「和 token / 长度有关」的报错才值得降档重试，模型名写错之类不能重试 */
+function looksLikeTokenLimit(text = '') {
+  return /max[_ ]?tokens?|max(imum)? (output|completion)|context (length|window)|token limit|too many tokens|exceed/i.test(String(text));
+}
+
 /** 通用对话调用（用于改写、展开、精简等） */
 export async function callChat(messages, config = loadLlmConfig(), options = {}) {
   if (!isConfigured(config)) throw new Error('还没有配置 API Key');
@@ -419,42 +463,65 @@ export async function callChat(messages, config = loadLlmConfig(), options = {})
   const baseURL = (config.baseURL || provider.baseURL).replace(/\/+$/, '');
   const model = config.model || provider.model;
 
-  const controller = new AbortController();
-  // 长文生成（几千字）往往超过 60 秒；按 maxTokens 放宽上限，别让正常生成被掐断
-  const perToken = Math.max(60000, Math.ceil((options.maxTokens || 1500) / 1000) * 30000);
-  const timeout = options.timeout || Math.min(perToken, 300000);
-  const timer = setTimeout(() => controller.abort(), timeout);
-
+  const ceiling = outputCeiling(config);
+  let wanted = Math.max(256, Math.min(options.maxTokens || 1500, ceiling));
   let response;
-  try {
-    response = await fetch(`${baseURL}/chat/completions`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${config.apiKey}`
-      },
-      body: JSON.stringify({
-        model,
-        temperature: options.temperature ?? 0.6,
-        // 不要超过 8192：多数兼容接口超了会直接 400，长文反而更写不完
-        max_tokens: Math.min(options.maxTokens || 1500, 8192),
-        messages
-      }),
-      signal: controller.signal
-    });
-  } catch (error) {
-    clearTimeout(timer);
-    if (error.name === 'AbortError') {
-      throw new Error(`模型响应超时（${Math.round(timeout / 1000)} 秒）`);
-    }
-    throw new Error(`无法连接模型：${error.message}`);
-  }
-  clearTimeout(timer);
+  let timeout = 60000;
+  let limitError = '';
 
-  if (!response.ok) {
-    if (response.status === 401) throw new Error('API Key 无效');
-    if (response.status === 429) throw new Error('请求太频繁');
-    throw new Error(`模型返回 ${response.status}`);
+  // 撞上限就减半重试：成功的那一档会被记住，下次同类请求不必再撞
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const controller = new AbortController();
+    // 长文生成（几千字）往往超过 60 秒；按这一轮要的 token 数放宽，别让正常生成被掐断
+    const perToken = Math.max(60000, Math.ceil(wanted / 1000) * 30000);
+    timeout = options.timeout || Math.min(perToken, 300000);
+    const timer = setTimeout(() => controller.abort(), timeout);
+
+    try {
+      response = await fetch(`${baseURL}/chat/completions`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${config.apiKey}`
+        },
+        body: JSON.stringify({
+          model,
+          temperature: options.temperature ?? 0.6,
+          max_tokens: wanted,
+          messages
+        }),
+        signal: controller.signal
+      });
+    } catch (error) {
+      clearTimeout(timer);
+      if (error.name === 'AbortError') {
+        throw new Error(`模型响应超时（${Math.round(timeout / 1000)} 秒）`);
+      }
+      throw new Error(`无法连接模型：${error.message}`);
+    }
+    clearTimeout(timer);
+
+    if (response.ok) {
+      const prev = loadLimitState()[limitKey(config, provider)] || {};
+      if (!(Number(prev.accepted) >= wanted)) rememberLimit(config, provider, { accepted: wanted });
+      break;
+    }
+
+    const status = response.status;
+    const detail = await response.text().catch(() => '');
+    if (status === 401) throw new Error('API Key 无效');
+    if (status === 429) throw new Error('请求太频繁');
+    if ((status === 400 || status === 422) && looksLikeTokenLimit(detail) && wanted > 2048) {
+      limitError = detail.slice(0, 200);
+      rememberLimit(config, provider, { rejectedAt: wanted });
+      wanted = Math.max(2048, Math.floor(wanted / 2));
+      continue;
+    }
+    throw new Error(`模型返回 ${status}${detail ? '：' + detail.slice(0, 160) : ''}`);
+  }
+
+  if (!response || !response.ok) {
+    throw new Error(`模型不接受较长的单次输出${limitError ? '：' + limitError : ''}`);
   }
   const data = await response.json();
   const content = data?.choices?.[0]?.message?.content || '';
