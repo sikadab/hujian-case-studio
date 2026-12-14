@@ -29,6 +29,7 @@ jobs:
         run: |
           mkdir -p dist
           cp index.html manifest.webmanifest sw.js .nojekyll dist/
+          cp hujian-app-debug.apk dist/
           cp -r assets dist/
 
       - name: 配置 Pages

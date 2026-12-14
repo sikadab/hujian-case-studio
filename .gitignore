@@ -43,6 +43,8 @@ android-app/android/app/build/
 android-app/android/local.properties
 android-app/android/capacitor-cordova-android-plugins/
 *.apk
+# 站点根目录这一份是给手机直接下载的安装包，单独放行
+!hujian-app-debug.apk
 *.aab
 *.keystore
 
