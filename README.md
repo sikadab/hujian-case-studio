@@ -7,7 +7,7 @@
 ## 在线直接用（已部署）
 
 - **网页版**：<https://sikadab.github.io/hujian-case-studio/> —— 手机、电脑打开就能用，可「添加到主屏幕」当 App。
-- **安卓版**：<https://github.com/sikadab/hujian-case-studio/releases/download/v1.0.0/hujian-app-debug.apk> —— 下载后直接安装（首次需允许「安装未知来源应用」）。
+- **安卓版**：<https://sikadab.github.io/hujian-case-studio/hujian-app-debug.apk> —— 手机点这个地址直接下载安装（首次需允许「安装未知来源应用」）。备用地址：<https://github.com/sikadab/hujian-case-studio/releases/download/v1.0.0/hujian-app-debug.apk>。
 - 个案数据只存在你自己的浏览器里，不上传服务器；配置的 API Key 也只留在本机。
 
 ## 启动（点开即用）
