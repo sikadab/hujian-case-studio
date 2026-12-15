@@ -11,7 +11,7 @@
  */
 
 // 改了 PRECACHE 清单就顺手改 VERSION：老缓存是另一把钥匙，不会和新的混在一起。
-const VERSION = 'v6';
+const VERSION = 'v7';
 const CACHE = `hujian-${VERSION}`;
 
 const PRECACHE = [
@@ -26,6 +26,8 @@ const PRECACHE = [
   './assets/dsh-bridge.js',
   './assets/engine.js',
   './assets/importer.js',
+  './assets/journey-data.js',
+  './assets/journey-view.js',
   './assets/llm.js',
   './assets/mods.js',
   './assets/parser.js',

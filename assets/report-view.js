@@ -22,12 +22,14 @@ import { listProviders, isConfigured } from './llm.js';
 import { loadPacks, loadModState, isPackEnabled } from './mods.js';
 import { loadPatches, registeredNames, scanSource, patchErrors, patchOwners } from './patch.js';
 import { isStandalone, installHint } from './pwa.js';
+import { renderJourneyPage } from './journey-view.js';
 
 /* 左侧导航项 */
 const NAV = [
   { id: 'compose', label: '新建个案', icon: '✎' },
   { id: 'report', label: '当前报告', icon: '▤' },
   { id: 'library', label: '我的个案', icon: '▣' },
+  { id: 'journey', label: '项目历程', icon: '◈' },
   { id: 'settings', label: '设置', icon: '⚙' }
 ];
 
@@ -85,6 +87,7 @@ export function renderPage() {
   switch (state.page) {
     case 'report': return renderReportPage();
     case 'library': return renderLibraryPage();
+    case 'journey': return renderJourneyPage();
     case 'settings': return renderSettingsPage();
     default: return renderComposePage();
   }
