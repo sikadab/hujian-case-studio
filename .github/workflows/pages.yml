@@ -20,7 +20,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deployment.outputs.page_url || steps.deployment_retry.outputs.page_url }}
     steps:
       - name: 取出仓库
         uses: actions/checkout@v4
@@ -40,6 +40,16 @@ jobs:
         with:
           path: dist
 
+      # 2026-12-14 那次 run #11 就挂在这一步：产物确实传上去了（4.1 MB），
+      # 但部署动作紧接着报 "No artifacts named github-pages were found"，
+      # 上传到发布之间只隔了 1 秒，属于产物还没落定就被查。重跑一次必过，
+      # 所以这里留一次重试，免得每次加文件都要人手点重跑。
       - name: 发布
         id: deployment
+        uses: actions/deploy-pages@v4
+        continue-on-error: true
+
+      - name: 发布（重试一次）
+        id: deployment_retry
+        if: steps.deployment.outcome == 'failure'
         uses: actions/deploy-pages@v4
